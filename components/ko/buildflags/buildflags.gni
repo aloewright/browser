@@ -12,3 +12,6 @@ declare_args() {
 }
 
 assert(!is_ko || is_brave_debloated, "K-O builds on the debloated shell")
+
+# The K-O product identity is implemented for macOS and Linux.
+is_ko_branded = is_ko && (target_os == "mac" || target_os == "linux")
