@@ -344,3 +344,51 @@ async fn http_run_fails_on_early_eof_and_on_deadline() {
     );
     env.stop().await;
 }
+
+#[tokio::test]
+async fn http_run_deadline_applies_after_upstream_starts_streaming() {
+    use std::convert::Infallible;
+
+    use axum::Router;
+    use axum::response::sse::{Event, KeepAlive, Sse};
+    use axum::routing::post;
+    use futures::{StreamExt, stream};
+
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
+    let mock_url = format!("http://{}", listener.local_addr().unwrap());
+    let app = Router::new().route(
+        "/api/v1/chat/completions",
+        post(|| async {
+            let partial = json!({"choices": [{"delta": {"content": "partial"}}]});
+            let first = stream::iter([Ok::<_, Infallible>(
+                Event::default().data(partial.to_string()),
+            )]);
+            // Keep the connection active without ever finishing the generation.
+            Sse::new(first.chain(stream::pending()))
+                .keep_alive(KeepAlive::new().interval(Duration::from_millis(100)))
+        }),
+    );
+    let upstream = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let mut env = TestEnv::start(&mock_url, "[runs]\ntimeout_secs = 1\n").await;
+    let ws = env.create_workspace("http-deadline").await;
+    let (status, run) = env
+        .post(
+            &format!("/v1/workspaces/{ws}/runs"),
+            json!({"model": "nanogpt/chatgpt-4o-latest", "prompt": "hello"}),
+        )
+        .await;
+    assert_eq!(status, 202, "{run}");
+
+    let rid = run["id"].as_str().unwrap();
+    let result = tokio::time::timeout(Duration::from_secs(4), wait_done(&env, rid))
+        .await
+        .expect("stream stayed open after the run deadline");
+    assert_eq!(result["status"], "failed", "{result}");
+    assert_eq!(result["output"], "partial", "{result}");
+
+    env.stop().await;
+    upstream.abort();
+}
