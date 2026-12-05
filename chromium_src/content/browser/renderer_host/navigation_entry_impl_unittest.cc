@@ -35,13 +35,16 @@ class BraveNavigationEntryTest : public testing::Test {
 };
 
 TEST_F(BraveNavigationEntryTest,
-       GetTitleForDisplayConvertsChromeSchemeToBrave) {
+       GetTitleForDisplayFormatsInternalUrls) {
 #if defined(KO_BUILD)
   const std::u16string prefix = u"ko://";
 #else
   const std::u16string prefix = u"brave://";
 #endif
   auto entry = CreateEntry(GURL("chrome://settings"));
+  EXPECT_EQ(prefix + u"settings", entry->GetTitleForDisplay());
+
+  entry = CreateEntry(GURL("brave://settings"));
   EXPECT_EQ(prefix + u"settings", entry->GetTitleForDisplay());
 
   entry = CreateEntry(GURL("chrome://history"));
@@ -61,9 +64,6 @@ TEST_F(BraveNavigationEntryTest,
        GetTitleForDisplayDoesNotAffectNonChromeScheme) {
   auto entry = CreateEntry(GURL("https://example.com"));
   EXPECT_EQ(u"example.com", entry->GetTitleForDisplay());
-
-  entry = CreateEntry(GURL("brave://settings"));
-  EXPECT_EQ(u"brave://settings", entry->GetTitleForDisplay());
 
   entry = CreateEntry(GURL("http://chrome.com"));
   EXPECT_EQ(u"chrome.com", entry->GetTitleForDisplay());

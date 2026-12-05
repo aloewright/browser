@@ -1356,9 +1356,6 @@ TEST_F(SidebarServiceOrderingTest, LoadFromPrefsAIChatBuiltInNotListed) {
       SidebarItem::BuiltInItemType::kBraveTalk,
 #endif
       SidebarItem::BuiltInItemType::kBookmarks,
-#if BUILDFLAG(ENABLE_AI_CHAT)
-      SidebarItem::BuiltInItemType::kChatUI,
-#endif
       SidebarItem::BuiltInItemType::kReadingList,
 #if BUILDFLAG(ENABLE_BRAVE_WALLET)
       SidebarItem::BuiltInItemType::kWallet,
@@ -1367,7 +1364,11 @@ TEST_F(SidebarServiceOrderingTest, LoadFromPrefsAIChatBuiltInNotListed) {
 
   auto expected_count = sidebar_items->size();
 #if BUILDFLAG(ENABLE_AI_CHAT)
-  // AI Chat is not listed in JSON but will be added
+  // The default AI Chat slot follows the optional Talk and Wallet slots.
+  constexpr size_t kAIChatDefaultIndex =
+      BUILDFLAG(ENABLE_BRAVE_TALK) + BUILDFLAG(ENABLE_BRAVE_WALLET);
+  items.insert(items.begin() + kAIChatDefaultIndex,
+               SidebarItem::BuiltInItemType::kChatUI);
   expected_count++;
 #endif
 
