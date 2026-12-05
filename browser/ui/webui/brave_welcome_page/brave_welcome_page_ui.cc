@@ -62,6 +62,7 @@ namespace {
 
 inline constexpr char kBraveWelcomePageHost[] = "welcome-new";
 
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
 inline constexpr char kJapanWelcomeURL[] =
     "https://brave.com/ja/desktop-ntp-tutorial";
 
@@ -81,6 +82,7 @@ bool IsJapanCountryId(PrefService* prefs) {
       prefs->GetInteger(regional_capabilities::prefs::kCountryIDAtInstall));
   return country_id == country_codes::CountryId("JP");
 }
+#endif
 
 }  // namespace
 
@@ -133,9 +135,8 @@ BraveWelcomePageUI::BraveWelcomePageUI(content::WebUI* web_ui)
   source->AddBoolean("vpnFeatureEnabled", features.contains(Feature::kVPN));
 
   PrefService* prefs = profile->GetPrefs();
-  // Debloated builds don't auto-open the brave.com marketing page.
-  if (!BUILDFLAG(IS_BRAVE_DEBLOATED) &&
-      !prefs->GetBoolean(brave_welcome_page::prefs::kHasSeenBraveWelcomePage) &&
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
+  if (!prefs->GetBoolean(brave_welcome_page::prefs::kHasSeenBraveWelcomePage) &&
       IsJapanCountryId(prefs)) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
@@ -143,6 +144,7 @@ BraveWelcomePageUI::BraveWelcomePageUI(content::WebUI* web_ui)
                        web_ui->GetWebContents()->GetWeakPtr()),
         base::Seconds(3));
   }
+#endif
   prefs->SetBoolean(brave_welcome_page::prefs::kHasSeenBraveWelcomePage, true);
 }
 
