@@ -16,13 +16,10 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/task/cancelable_task_tracker.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
-#include "base/test/test_future.h"
 #include "brave/browser/ai_chat/ai_chat_service_factory.h"
 #include "brave/browser/ai_chat/tab_tracker_service_factory.h"
 #include "brave/components/ai_chat/core/browser/ai_chat_service.h"
@@ -32,9 +29,7 @@
 #include "brave/components/ai_chat/core/common/mojom/tab_tracker.mojom.h"
 #include "brave/components/ai_chat/core/common/pref_names.h"
 #include "brave/components/constants/brave_paths.h"
-#include "brave/components/history_embeddings/test/fake_history_embeddings_search.h"
-#include "brave/components/local_ai/core/pref_names.h"
-#include "chrome/browser/history/history_service_factory.h"
+#include "brave/components/local_ai/buildflags/buildflags.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -47,11 +42,6 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/grit/brave_components_strings.h"
-#include "components/history/core/browser/history_service.h"
-#include "components/history/core/browser/history_types.h"
-#include "components/history_embeddings/core/history_embeddings_features.h"
-#include "components/keyed_service/core/service_access_type.h"
-#include "components/prefs/pref_service.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -66,6 +56,20 @@
 #include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(ENABLE_LOCAL_AI)
+#include "base/task/cancelable_task_tracker.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "brave/components/history_embeddings/test/fake_history_embeddings_search.h"
+#include "brave/components/local_ai/core/pref_names.h"
+#include "chrome/browser/history/history_service_factory.h"
+#include "components/history/core/browser/history_service.h"
+#include "components/history/core/browser/history_types.h"
+#include "components/history_embeddings/core/history_embeddings_features.h"
+#include "components/keyed_service/core/service_access_type.h"
+#include "components/prefs/pref_service.h"
+#endif  // BUILDFLAG(ENABLE_LOCAL_AI)
 
 namespace {
 
@@ -82,7 +86,9 @@ constexpr char kBarDotComTitle2[] = "bar.com 2";
 constexpr char kTopic[] = "topic";
 constexpr char kTopic2[] = "topic2";
 
+#if BUILDFLAG(ENABLE_LOCAL_AI)
 constexpr char kPassage[] = "an excerpt of the page's text";
+#endif
 
 }  // namespace
 
@@ -215,6 +221,7 @@ class TabSearchPageHandlerBrowserTest : public InProcessBrowserTest {
     return ai_chat::AIChatServiceFactory::GetForBrowserContext(profile1());
   }
 
+#if BUILDFLAG(ENABLE_LOCAL_AI)
   // Resolves a URL already added to history to its URLID.
   history::URLID QueryUrlId(const GURL& url) {
     base::CancelableTaskTracker tracker;
@@ -225,6 +232,7 @@ class TabSearchPageHandlerBrowserTest : public InProcessBrowserTest {
     const auto result = future.Take();
     return result.success ? result.row.id() : 0;
   }
+#endif
 
   ai_chat::MockEngineConsumer* SetMockTabOrganizationEngine() {
     service()->SetTabOrganizationEngineForTesting(
@@ -446,6 +454,7 @@ IN_PROC_BROWSER_TEST_F(TabSearchPageHandlerBrowserTest, GetFocusTabs) {
   run_loop2.Run();
 }
 
+#if BUILDFLAG(ENABLE_LOCAL_AI)
 // Turns on everything `IsHistoryEmbeddingsEnabledForProfile` needs except the
 // profile pref, which tests set themselves.
 class TabSearchPageHandlerHistoryEmbeddingsBrowserTest
@@ -637,6 +646,7 @@ IN_PROC_BROWSER_TEST_F(TabSearchPageHandlerTabPassagesBrowserTest,
   EXPECT_TRUE(sent_tabs[0].passages.empty());
   EXPECT_FALSE(fetched);
 }
+#endif  // BUILDFLAG(ENABLE_LOCAL_AI)
 
 // Withdrawing consent while the passage read is in flight must drop what it
 // returned, not attach it.
