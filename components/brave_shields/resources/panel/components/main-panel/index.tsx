@@ -105,7 +105,7 @@ function MainPanel () {
     chrome.tabs.create({ url: 'chrome://settings/shields', active: true })
   }
 
-  let reportSiteOrFootnoteElement = (
+  let reportSiteOrFootnoteElement: React.ReactElement | null = (
     <S.Footnote>
       {braveShieldsBrokenText}
       {!siteBlockInfo?.isBraveShieldsAdBlockOnlyModeEnabled && <>
