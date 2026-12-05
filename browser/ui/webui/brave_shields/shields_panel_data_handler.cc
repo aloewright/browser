@@ -221,14 +221,15 @@ void ShieldsPanelDataHandler::SetWebcompatEnabled(
 }
 
 void ShieldsPanelDataHandler::OpenWebCompatWindow() {
-  // Debloated builds have no report endpoint; the panel hides the button.
-  if (BUILDFLAG(IS_BRAVE_DEBLOATED) || !active_shields_data_controller_) {
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
+  if (!active_shields_data_controller_) {
     return;
   }
 
   webcompat_reporter::OpenReporterDialog(
       active_shields_data_controller_->web_contents(),
       webcompat_reporter::UISource::kShieldsPanel);
+#endif
 }
 
 void ShieldsPanelDataHandler::AreAnyBlockedElementsPresent(

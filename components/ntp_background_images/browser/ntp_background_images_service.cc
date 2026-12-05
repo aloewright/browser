@@ -156,11 +156,9 @@ void NTPBackgroundImagesService::Init() {
         << override_sponsored_images_component_path.LossyDisplayName();
     OnSponsoredComponentReady(override_sponsored_images_component_path);
   } else {
-    // Debloated builds don't fetch Brave's wallpaper component; the NTP keeps
-    // its built-in background, as before a first download completes.
-    if (!BUILDFLAG(IS_BRAVE_DEBLOATED)) {
-      RegisterBackgroundImagesComponent();
-    }
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
+    RegisterBackgroundImagesComponent();
+#endif
 
     pref_change_registrar_.Add(
         variations::prefs::kVariationsCountry,

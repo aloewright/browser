@@ -96,6 +96,7 @@ constexpr webui::LocalizedString kLocalizedStrings[] = {
     {"braveWelcomeHelpWDPAccept", IDS_BRAVE_WELCOME_HELP_WDP_ACCEPT},
     {"braveWelcomeHelpWDPReject", IDS_BRAVE_WELCOME_HELP_WDP_REJECT}};
 
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
 void OpenJapanWelcomePage(Profile* profile) {
   auto* browser =
       ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser();
@@ -107,6 +108,7 @@ void OpenJapanWelcomePage(Profile* profile) {
     browser->OpenURL(open_params, /*navigation_handle_callback=*/{});
   }
 }
+#endif
 
 }  // namespace
 
@@ -146,16 +148,17 @@ BraveWelcomeUI::BraveWelcomeUI(content::WebUI* web_ui, std::string_view name)
   country_codes::CountryId country_id =
       country_codes::CountryId::Deserialize(profile->GetPrefs()->GetInteger(
           regional_capabilities::prefs::kCountryIDAtInstall));
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
   const bool is_jpn = country_id == country_codes::CountryId("JP");
   if (!profile->GetPrefs()->GetBoolean(
           brave_welcome_page::prefs::kHasSeenBraveWelcomePage)) {
-    // Debloated builds don't auto-open the brave.com marketing page.
-    if (is_jpn && !BUILDFLAG(IS_BRAVE_DEBLOATED)) {
+    if (is_jpn) {
       base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
           FROM_HERE, base::BindOnce(&OpenJapanWelcomePage, profile),
           base::Seconds(3));
     }
   }
+#endif
 
   for (const auto& str : kLocalizedStrings) {
     std::u16string l10n_str = l10n_util::GetStringUTF16(str.id);
