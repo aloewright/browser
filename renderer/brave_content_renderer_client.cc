@@ -227,12 +227,12 @@ void BraveContentRendererClient::RenderFrameCreated(
         render_frame, content::ISOLATED_WORLD_ID_GLOBAL);
   }
 
-  // K-O: no SKU JS API on account.brave.com.
-  if (!BUILDFLAG(IS_KO) &&
-      base::FeatureList::IsEnabled(skus::features::kSkusFeature) &&
+#if !BUILDFLAG(IS_KO)
+  if (base::FeatureList::IsEnabled(skus::features::kSkusFeature) &&
       !process_state::IsIncognitoProcess()) {
     skus::SkusRenderFrameObserver::Create(render_frame);
   }
+#endif
 
 #if BUILDFLAG(IS_ANDROID)
   bool should_create_subscription_observer = false;

@@ -176,6 +176,14 @@ WebUIFactoryFunction GetWebUIFactoryFunction(WebUI* web_ui,
     return nullptr;
   }
 
+#if BUILDFLAG(IS_KO)
+  constexpr bool is_skus_internals = false;
+#else
+  const bool is_skus_internals =
+      url.host() == kSkusInternalsHost &&
+      base::FeatureList::IsEnabled(skus::features::kSkusFeature);
+#endif
+
   if (
 #if BUILDFLAG(ENABLE_BRAVE_NEWS) && !BUILDFLAG(IS_ANDROID)
       (base::FeatureList::IsEnabled(
@@ -196,8 +204,7 @@ WebUIFactoryFunction GetWebUIFactoryFunction(WebUI* web_ui,
 #if BUILDFLAG(ENABLE_BRAVE_REWARDS)
       url.host() == kRewardsPageHost || url.host() == kRewardsInternalsHost ||
 #endif
-      (url.host() == kSkusInternalsHost && !BUILDFLAG(IS_KO) &&
-       base::FeatureList::IsEnabled(skus::features::kSkusFeature))) {
+      is_skus_internals) {
     return &NewWebUI;
   }
 

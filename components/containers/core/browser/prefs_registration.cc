@@ -23,9 +23,12 @@ namespace containers {
 namespace {
 
 bool GetContainersEnabledPrefDefault(version_info::Channel channel) {
+#if BUILDFLAG(IS_KO)
   // K-O workspaces are backed by containers, so they are on in every channel.
-  const bool enabled_by_default =
-      BUILDFLAG(IS_KO) || channel != version_info::Channel::STABLE;
+  constexpr bool enabled_by_default = true;
+#else
+  const bool enabled_by_default = channel != version_info::Channel::STABLE;
+#endif
   return base::GetFieldTrialParamByFeatureAsBool(
       features::kContainers, "enabled_by_default", enabled_by_default);
 }

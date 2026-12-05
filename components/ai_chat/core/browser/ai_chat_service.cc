@@ -1128,14 +1128,17 @@ mojom::ServiceStatePtr AIChatService::BuildState() {
 
   bool is_user_opted_in = !last_accepted_disclaimer.is_null();
 
+#if BUILDFLAG(IS_KO)
+  // K-O has no premium to offer.
+  constexpr bool can_show_premium_prompt = false;
+#else
   // Premium prompt is only shown conditionally (e.g. the user hasn't dismissed
   // it and it's been some time since the user started using the feature).
-  // K-O has no premium to offer.
   bool can_show_premium_prompt =
-      !BUILDFLAG(IS_KO) &&
       !profile_prefs_->GetBoolean(prefs::kUserDismissedPremiumPrompt) &&
       !last_accepted_disclaimer.is_null() &&
       last_accepted_disclaimer < base::Time::Now() - base::Days(1);
+#endif
 
   bool is_storage_enabled =
       profile_prefs_->GetBoolean(prefs::kBraveChatStorageEnabled);
