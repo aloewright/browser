@@ -1,3 +1,9 @@
 include_rules = [
   "+brave/components/brave_debloat/buildflags",
 ]
+
+specific_include_rules = {
+  r"metrics_reporting_util_unittest\.cc": [
+    "+components/crash/core/app/crash_reporter_client.h",
+  ],
+}

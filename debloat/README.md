@@ -1,20 +1,13 @@
 # Debloated Brave for macOS
 
-A fork of `brave/brave-core` at tag `v1.100.58` (Chromium 158.0.8127.42),
-branch `debloat/v1.100.58`. It removes Brave's optional services at compile
-time and keeps a plain Chromium browser with Brave Shields and opt-in Sync.
-
-> **Not compiled.** This branch was written without a Chromium checkout or a
-> Mac, so it has never been run through `gn gen` or built. All checks were
-> static (reading code, `#if BUILDFLAG(...)` guards, GN deps). Expect to fix
-> build errors on the first build.
+This customization of Brave Core's stable release removes Brave's optional
+services at compile time and keeps Brave Shields and opt-in Sync. Build from
+the fork's `release/stable` branch to use its current stable baseline.
 
 ## What is removed
 
-Compiled out by `is_brave_debloated = true` (commit `3dfb80eab`). Each
-feature's GN default changed from `!is_brave_origin_branded` to
-`!is_brave_origin_branded && !is_brave_debloated`, the same set that Brave
-Origin already turns off:
+The `is_brave_debloated` flag compiles out the same features as Brave Origin
+by default.
 
 - Brave Rewards, Brave Ads
 - Brave Wallet
@@ -26,7 +19,7 @@ Origin already turns off:
 - Web Discovery, PSST, email aliases, Brave education pages
 - Stats updater (the daily usage ping)
 
-Also disabled under the same flag (see `git log v1.100.58..`):
+The same flag also disables the following services and changes search defaults.
 
 - **Telemetry:** P3A (forced off, cannot be re-enabled), SERP metrics, referral
   and promo-code pings, crash-report uploads (no upload URL at all, so consent
@@ -71,17 +64,14 @@ Stock behaviour is unchanged when `is_brave_debloated = false`.
   the first build (watch `brave://components` update the "Brave Ad Block"
   entries). Without a key the options are to accept stale bundled lists or to
   self-host a component updater.
-- **Shared profile with stock Brave.** A Release build uses stock Brave's
-  bundle id and profile directory. A Griffin seed saved there by stock Brave
-  is still applied (never refreshed), and old prefs carry over. Use a fresh
-  profile, or install the policy profile below, which sets
+- **Shared profile with stock Brave.** A debloat-only Release build uses stock
+  Brave's bundle id and profile directory. A Griffin seed saved there by stock
+  Brave is still applied (never refreshed), and old prefs carry over. Use a
+  fresh profile, or install the policy profile below, which sets
   `ChromeVariations = 2` to ignore all variations.
 - **NTP wallpapers.** Brave's wallpaper component is not downloaded, so the
   New Tab Page uses its built-in background (gradient, solid colour or your own
   image). Sponsored images are compiled out with Brave Ads.
-- **Tests.** Tests that assert stock behaviour were adapted or skipped under
-  `BUILDFLAG(IS_BRAVE_DEBLOATED)`; a full `brave_unit_tests` /
-  `brave_browser_tests` run has not been done.
 
 ## GN args
 
@@ -96,7 +86,8 @@ C++ reads it as `BUILDFLAG(IS_BRAVE_DEBLOATED)` from
 (GN target `//brave/components/brave_debloat/buildflags`).
 
 To override it for one build, pass `--gn is_brave_debloated:false` to
-`pnpm run build`.
+`pnpm run build`. On a branch with K-O, set `is_ko=false` to select the
+debloat-only configuration.
 
 ## Build on macOS
 
@@ -104,46 +95,31 @@ Prerequisites are the same as for upstream Brave: see
 [macOS Development Environment](https://github.com/brave/brave-browser/wiki/macOS-Development-Environment)
 (Xcode, Node, pnpm, Python).
 
-In this release the build tooling ships inside brave-core itself (see
-`package.json` scripts and `build/commands/`). You clone brave-core into
-`src/brave` and run the commands from there:
+Check the Node and pnpm requirements in the selected revision's `package.json`.
+Set `fork_url` to the fork's Git URL, clone into `src/brave`, and run the
+build commands from there. Initialization fetches Chromium at the revision
+in Brave Core's manifest, applies its patches and runs hooks. Allow disk
+space for the Chromium checkout and build outputs.
 
 ```bash
-# 1. Fork brave/brave-core on GitHub, then push this branch to your fork:
-git push <your-fork-remote> debloat/v1.100.58
-
-# 2. Fresh checkout from the fork:
-mkdir brave-debloat && cd brave-debloat
-git clone -b debloat/v1.100.58 https://github.com/<you>/brave-core.git src/brave
+mkdir -p brave-build/src
+cd brave-build
+git clone --branch release/stable "$fork_url" src/brave
 cd src/brave
-
-# 3. Fetch Chromium 158.0.8127.42 (pinned in package.json), apply patches, run hooks.
-#    This downloads tens of GB.
 pnpm run init
-
-# 4. Release build. Signing runs only if --mac_signing_identifier is set.
 pnpm run build Release
-
-# 5. Run it.
-pnpm start Release
+pnpm run gn check Release
+pnpm test brave_unit_tests Release
+pnpm test brave_browser_tests Release
 ```
 
 `pnpm run build` without `Release` makes a component build. Its channel is
 `development`, so its bundle id is `com.brave.Browser.development`.
 
-**Using a `brave-browser` checkout instead.** The older flow uses a
-`brave-browser` checkout. You edit its `package.json` and point
-`config.projects["brave-core"].repository.url` at your fork. You also set the
-ref (`tag` or `branch`) to `debloat/v1.100.58`. Then you run `npm run init` and
-`npm run build Release`. This flow was **not verified** for 1.100.x: brave-core's
-own `package.json` lists only the `chrome` and `depot_tools` projects. Prefer
-the direct checkout above.
-
-**Release builds share stock Brave's identity.** A Release build uses bundle id
-`com.brave.Browser` and the profile directory
-`~/Library/Application Support/BraveSoftware/Brave-Browser`. Don't run it next
-to stock Brave on the same macOS user. An unsigned build also needs a Gatekeeper
-override the first time it opens.
+**Debloat-only Release builds share stock Brave's identity.** They use bundle
+id `com.brave.Browser` and profile directory
+`~/Library/Application Support/BraveSoftware/Brave-Browser`. Use a separate
+profile when running alongside stock Brave.
 
 ## Runtime policies (defence in depth)
 
@@ -178,8 +154,8 @@ Policies in the profile:
   `BraveP3AEnabled`, `BraveStatsPingEnabled`.
 - **`ChromeVariations = 2`**: disables all field trials, including any stored
   Griffin seed.
-- **Chromium policies.** These are standard Chromium policies, but there is no
-  Chromium checkout here, so they were **not verified** against 158:
+- **Chromium policies.** Verify these against the Chromium revision selected
+  by the build:
   `MetricsReportingEnabled`, `UrlKeyedAnonymizedDataCollectionEnabled`,
   `PromotionsEnabled`, `FeedbackSurveysEnabled`.
 
@@ -194,25 +170,29 @@ These Shields policies are left out on purpose: `DefaultBrave*Setting`,
 `BraveGlobalPrivacyControlEnabled`. They would lock settings that you sometimes
 need to relax on broken sites. Add them to the profile if you want them locked.
 
-## Rebase onto a new Brave release
+## Update the stable baseline
+
+Start from a clean customization branch. Resolve the latest published stable
+tag from Brave Browser, then merge the matching Brave Core commit. Brave Core's
+manifest supplies the compatible Chromium revision for the entire build.
 
 ```bash
-git remote add upstream https://github.com/brave/brave-core.git   # once
-git fetch --unshallow upstream          # only if your clone is shallow
-git fetch upstream tag v<NEW> --no-tags
-git checkout -b debloat/v<NEW> debloat/v1.100.58
-git rebase --onto v<NEW> v1.100.58
-pnpm run init        # picks up the new Chromium tag from package.json
+git remote add upstream https://github.com/brave/brave-core.git
+stable_tag=$(gh api repos/brave/brave-browser/releases/latest --jq .tag_name)
+git fetch --no-tags upstream "refs/tags/$stable_tag"
+stable_commit=$(git rev-parse 'FETCH_HEAD^{commit}')
+previous_base=$(git merge-base HEAD "$stable_commit")
+git merge "$stable_commit"
+pnpm run sync
 ```
 
-After the rebase, look for changes that need a debloat update:
+Add the `upstream` remote once per checkout. Run the macOS build and tests
+above against the merged revision. Review the upstream changes for the
+following debloat adjustments.
 
 - New features that Brave Origin turns off but this fork does not yet:
   `git grep -n '!is_brave_origin_branded' -- '*.gn' '*.gni' | grep -v is_brave_debloated`
 - New C++ guards: `git grep -n 'IS_BRAVE_ORIGIN_BRANDED'`. Add
   `IS_BRAVE_DEBLOATED` next to them where it applies.
-- New policies: `git diff v1.100.58 v<NEW> --stat -- components/policy/resources/templates/policy_definitions/BraveSoftware/`.
-  Add them to the profile.
-
-The changes are small default flips and guards, so conflicts should be rare
-and local.
+- New policies: `git diff "$previous_base" "$stable_commit" -- components/policy/resources/templates/policy_definitions/BraveSoftware/`.
+  Add policies that apply to the debloat profile.
