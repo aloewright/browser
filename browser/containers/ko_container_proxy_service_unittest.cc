@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -215,7 +216,8 @@ TEST_F(KoContainerProxyServiceTest, HttpProxyCredentialsOnlyForThatProxy) {
       kContainerId, url::SchemeHostPort("http", "10.0.0.2", 3128));
   ASSERT_TRUE(credentials);
   EXPECT_EQ(credentials->username(), u"zone-user");
-  EXPECT_EQ(credentials->password(), base::UTF8ToUTF16(kSecret));
+  EXPECT_EQ(credentials->password(),
+            base::UTF8ToUTF16(std::string_view(kSecret)));
 
   EXPECT_FALSE(service_->GetHttpProxyCredentials(
       kContainerId, url::SchemeHostPort("http", "10.0.0.3", 3128)));
