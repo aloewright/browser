@@ -185,18 +185,16 @@ BraveWelcomeUI::BraveWelcomeUI(content::WebUI* web_ui, std::string_view name)
       // Debloated: nothing to opt into, so skip the WDP step.
       BUILDFLAG(IS_BRAVE_DEBLOATED));
 #endif
-#if BUILDFLAG(IS_BRAVE_DEBLOATED)
-  // Crash upload and P3A are off; hide both toggles so the step auto-finishes.
-  // K-O offers the crash toggle when a self-hosted endpoint is configured.
-  source->AddBoolean("isMetricsReportingEnabledManaged",
-                     !BUILDFLAG(KO_CRASH_REPORTING_CONFIGURED) ||
-                         local_state->IsManagedPreference(
-                             metrics::prefs::kMetricsReportingEnabled));
-  source->AddBoolean("isP3AEnabledManaged", true);
+#if BUILDFLAG(IS_BRAVE_DEBLOATED) && !BUILDFLAG(KO_CRASH_REPORTING_CONFIGURED)
+  source->AddBoolean("isMetricsReportingEnabledManaged", true);
 #else
   source->AddBoolean("isMetricsReportingEnabledManaged",
                      local_state->IsManagedPreference(
                          metrics::prefs::kMetricsReportingEnabled));
+#endif
+#if BUILDFLAG(IS_BRAVE_DEBLOATED)
+  source->AddBoolean("isP3AEnabledManaged", true);
+#else
   source->AddBoolean("isP3AEnabledManaged",
                      local_state->IsManagedPreference(p3a::kP3AEnabled));
 #endif
