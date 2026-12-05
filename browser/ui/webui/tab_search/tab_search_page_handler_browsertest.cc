@@ -646,7 +646,6 @@ IN_PROC_BROWSER_TEST_F(TabSearchPageHandlerTabPassagesBrowserTest,
   EXPECT_TRUE(sent_tabs[0].passages.empty());
   EXPECT_FALSE(fetched);
 }
-#endif  // BUILDFLAG(ENABLE_LOCAL_AI)
 
 // Withdrawing consent while the passage read is in flight must drop what it
 // returned, not attach it.
@@ -723,3 +722,4 @@ IN_PROC_BROWSER_TEST_F(TabSearchPageHandlerTabPassagesBrowserTest,
   EXPECT_TRUE(sent_tabs[0].passages.empty());
   EXPECT_FALSE(fetched);
 }
+#endif  // BUILDFLAG(ENABLE_LOCAL_AI)
