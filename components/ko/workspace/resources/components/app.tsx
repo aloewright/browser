@@ -166,7 +166,7 @@ export function App() {
             placeholder={getLocale(S.KO_WORKSPACE_NAME_PLACEHOLDER)}
             onInput={(detail) => setNewName(detail.value)}
             onKeyDown={(e) => {
-              if (e.innerEvent.key === 'Enter') {
+              if ((e.innerEvent as unknown as KeyboardEvent).key === 'Enter') {
                 create()
               }
             }}
