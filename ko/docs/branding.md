@@ -174,5 +174,5 @@ Static only (no Chromium checkout, no Mac):
 - `python3 script/ko_branding_test.py`; grit hook wiring exercised with
   stand-in grit classes.
 - Generated `.icns` parsed back; PNG sizes match Brave's assets.
-- GN, grit `<if>` defines and `chromium_src` changes checked against
-  Chromium 158.0.8127.42 sources.
+- The initial static review checked GN, grit and Chromium overrides against
+  the upstream sources used at the time.

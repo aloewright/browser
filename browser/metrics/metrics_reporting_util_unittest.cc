@@ -7,10 +7,21 @@
 
 #include "brave/browser/metrics/buildflags/buildflags.h"
 #include "brave/browser/metrics/metrics_reporting_util.h"
+#include "build/build_config.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/metrics/metrics_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_MAC) && defined(OFFICIAL_BUILD) && \
+    defined(BRAVE_DEBLOATED_BUILD) && !defined(KO_BUILD)
+#include "components/crash/core/app/crash_reporter_client.h"
+
+TEST(MetricsUtilTest, DebloatedCrashUploadUrlIsEmpty) {
+  crash_reporter::CrashReporterClient client;
+  EXPECT_TRUE(client.GetUploadUrl().empty());
+}
+#endif
 
 TEST(MetricsUtilTest, CrashReportPermissionAskDialogTest) {
 #if BUILDFLAG(ENABLE_CRASH_DIALOG)

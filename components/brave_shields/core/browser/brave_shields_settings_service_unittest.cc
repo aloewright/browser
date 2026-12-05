@@ -17,6 +17,7 @@
 #include "brave/components/constants/pref_names.h"
 #include "brave/components/ko/buildflags/buildflags.h"
 #include "brave/components/ko/shields/buildflags/buildflags.h"
+#include "brave/components/query_filter/common/pref_names.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
@@ -37,6 +38,8 @@ class BraveShieldsSettingsServiceTest : public testing::Test {
     HostContentSettingsMap::RegisterProfilePrefs(profile_prefs_.registry());
     brave_shields::RegisterShieldsP3AProfilePrefs(profile_prefs_.registry());
     brave_shields::RegisterShieldsP3ALocalPrefs(local_state_.registry());
+    profile_prefs_.registry()->RegisterBooleanPref(
+        query_filter::kTrackingQueryParametersFilteringEnabled, true);
     host_content_settings_map_ = new HostContentSettingsMap(
         &profile_prefs_, false /* is_off_the_record */,
         false /* store_last_modified */, false /* restore_session */,
@@ -125,6 +128,27 @@ TEST_F(BraveShieldsSettingsServiceTest, KoStrictIgnoresRelaxations) {
                                                                         &prng));
 }
 #endif  // !BUILDFLAG(KO_SHIELDS_STRICT_ENFORCEMENT) || BUILDFLAG(IS_IOS)
+
+TEST_F(BraveShieldsSettingsServiceTest, IsQueryFilteringEnabled) {
+  const GURL other_url("https://example.com");
+  EXPECT_TRUE(brave_shields_settings()->IsQueryFilteringEnabled(kTestUrl));
+
+  brave_shields_settings()->SetBraveShieldsEnabled(false, kTestUrl);
+#if BUILDFLAG(KO_SHIELDS_STRICT_ENFORCEMENT) && !BUILDFLAG(IS_IOS)
+  EXPECT_TRUE(brave_shields_settings()->IsQueryFilteringEnabled(kTestUrl));
+#else
+  EXPECT_FALSE(brave_shields_settings()->IsQueryFilteringEnabled(kTestUrl));
+#endif
+  EXPECT_TRUE(brave_shields_settings()->IsQueryFilteringEnabled(other_url));
+
+  // Disabling the pref turns query filtering off for every site.
+  GetProfilePrefs()->SetBoolean(
+      query_filter::kTrackingQueryParametersFilteringEnabled, false);
+  EXPECT_FALSE(brave_shields_settings()->IsQueryFilteringEnabled(other_url));
+  GetProfilePrefs()->SetBoolean(
+      query_filter::kTrackingQueryParametersFilteringEnabled, true);
+  EXPECT_TRUE(brave_shields_settings()->IsQueryFilteringEnabled(other_url));
+}
 
 // Strict K-O builds report Shields as managed.
 #if !BUILDFLAG(KO_SHIELDS_STRICT_ENFORCEMENT)

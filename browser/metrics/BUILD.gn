@@ -41,6 +41,10 @@ source_set("brave_metrics_unit_tests") {
     "//content/test:test_support",
   ]
 
+  if (is_mac && is_brave_debloated && is_official_build) {
+    deps += [ "//components/crash/core/app" ]
+  }
+
   if (is_linux) {
     sources += [ "metrics_reporting_util_unittest_linux.cc" ]
     configs += [ "//brave/build/linux:linux_channel_names" ]
