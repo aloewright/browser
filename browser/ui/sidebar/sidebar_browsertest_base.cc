@@ -233,8 +233,16 @@ void SidebarBrowserTest::VerifyTargetDragIndicatorIndexCalc(
 }
 
 size_t SidebarBrowserTest::GetDefaultItemCount() const {
-  return SidebarServiceFactory::GetForProfile(browser()->GetProfile())
-      ->GetDefaultSidebarItemsCountForTesting();
+  auto* profile = browser()->GetProfile();
+  size_t count = SidebarServiceFactory::GetForProfile(profile)
+                     ->GetDefaultSidebarItemsCountForTesting();
+#if defined(KO_BUILD)
+  // The K-O factory also seeds a Workspace item for a fresh regular profile.
+  if (!profile->IsOffTheRecord() && !profile->IsGuestSession()) {
+    ++count;
+  }
+#endif
+  return count;
 }
 
 int SidebarBrowserTest::GetFirstPanelItemIndex() {

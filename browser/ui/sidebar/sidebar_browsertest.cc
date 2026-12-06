@@ -241,7 +241,17 @@ IN_PROC_BROWSER_TEST_F(SidebarBrowserTest, BasicTest) {
               Optional(browser_view->children().size() - 1));
 }
 
-IN_PROC_BROWSER_TEST_F(SidebarBrowserTest, WebTypePanelTest) {
+class SidebarWebTabBrowserTest : public SidebarBrowserTest {
+ public:
+  SidebarWebTabBrowserTest() {
+    features_.InitAndDisableFeature(features::kSidebarWebPanel);
+  }
+
+ private:
+  base::test::ScopedFeatureList features_;
+};
+
+IN_PROC_BROWSER_TEST_F(SidebarWebTabBrowserTest, WebTypePanelTest) {
   auto expected_count = GetDefaultItemCount();
   EXPECT_EQ(expected_count, model()->GetAllSidebarItems().size());
 
@@ -268,7 +278,8 @@ IN_PROC_BROWSER_TEST_F(SidebarBrowserTest, WebTypePanelTest) {
   auto items = model()->GetAllSidebarItems();
   auto iter =
       std::ranges::find(items, GURL("chrome://settings/"), &SidebarItem::url);
-  EXPECT_NE(items.end(), iter);
+  ASSERT_NE(items.end(), iter);
+  EXPECT_FALSE(iter->opens_in_panel());
   controller()->OnItemPressed(std::distance(items.begin(), iter));
   EXPECT_EQ(0, tab_model()->active_index());
   EXPECT_EQ(tab_model()->GetWebContentsAt(0)->GetVisibleURL(), iter->url);
