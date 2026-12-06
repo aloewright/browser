@@ -15,6 +15,7 @@
 #include "base/containers/fixed_flat_set.h"
 #include "base/values.h"
 #include "brave/browser/search_engines/pref_names.h"
+#include "brave/components/brave_debloat/buildflags/buildflags.h"
 #include "brave/components/l10n/common/locale_util.h"
 #include "brave/components/search_engines/brave_prepopulated_engines.h"
 #include "chrome/browser/profiles/profile.h"
@@ -31,12 +32,14 @@
 
 namespace brave {
 
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
 namespace {
 constexpr auto kTargetCountriesForEnableSearchSuggestionsByDefault =
     base::MakeFixedFlatSet<std::string_view>({"AR", "AT", "BR", "CA", "DE",
                                               "ES", "FR", "GB", "IN", "IT",
                                               "MX", "US"});
 }
+#endif
 
 void SetBraveAsDefaultPrivateSearchProvider(Profile& profile) {
   auto& prefs = *profile.GetPrefs();
@@ -138,6 +141,7 @@ void ResetDefaultPrivateSearchProvider(Profile& profile) {
 }
 
 void PrepareSearchSuggestionsConfig(PrefService& local_state, bool first_run) {
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
   if (!first_run) {
     return;
   }
@@ -151,6 +155,7 @@ void PrepareSearchSuggestionsConfig(PrefService& local_state, bool first_run) {
 
   local_state.SetBoolean(kEnableSearchSuggestionsByDefault,
                          enable_search_suggestions_default_value);
+#endif
 }
 
 void UpdateDefaultSearchSuggestionsPrefs(PrefService& local_state,

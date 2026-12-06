@@ -16,6 +16,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/omnibox/browser/location_bar_model_impl.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "net/cert/ct_policy_status.h"
@@ -46,6 +47,7 @@ class SecurityIndicatorTest
     cert_ =
         net::ImportCertFromFile(net::GetTestCertsDirectory(), "ok_cert.pem");
     ASSERT_TRUE(cert_);
+    embedded_test_server()->ServeFilesFromSourceDirectory("chrome/test/data");
     ASSERT_TRUE(embedded_test_server()->Start());
   }
 
@@ -98,8 +100,7 @@ class SecurityIndicatorTest
 
 IN_PROC_BROWSER_TEST_P(SecurityIndicatorTest, CheckIndicatorText) {
   const GURL kMockSecureURL = GURL("https://example-secure.test");
-  const GURL kMockNonsecureURL =
-      embedded_test_server()->GetURL("example.test", "/");
+  const GURL kNeutralURL = embedded_test_server()->GetURL("/empty.html");
 
   content::WebContents* tab =
       browser()->tab_strip_model()->GetActiveWebContents();
@@ -109,7 +110,10 @@ IN_PROC_BROWSER_TEST_P(SecurityIndicatorTest, CheckIndicatorText) {
   auto c = GetParam();
   SetUpInterceptor(c.cert_status);
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), c.use_secure_url ? kMockSecureURL : kMockNonsecureURL));
+      browser(), c.use_secure_url ? kMockSecureURL : kNeutralURL));
+  if (!c.use_secure_url) {
+    ASSERT_TRUE(content::WaitForLoadStop(tab));
+  }
   EXPECT_EQ(c.security_level, chrome_security_state::GetSecurityLevel(tab));
   EXPECT_EQ(c.should_show_text,
             location_bar_view->location_icon_view()->ShouldShowLabel());

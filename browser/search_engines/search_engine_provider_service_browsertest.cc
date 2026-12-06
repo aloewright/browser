@@ -15,6 +15,7 @@
 #include "brave/browser/search_engines/search_engine_provider_service_factory.h"
 #include "brave/browser/search_engines/search_engine_provider_util.h"
 #include "brave/browser/ui/browser_commands.h"
+#include "brave/components/brave_debloat/buildflags/buildflags.h"
 #include "brave/components/constants/pref_names.h"
 #include "brave/components/l10n/common/test/scoped_default_locale.h"
 #include "brave/components/search_engines/brave_prepopulated_engines.h"
@@ -268,16 +269,15 @@ IN_PROC_BROWSER_TEST_P(SearchSuggestionsEnabledTest,
             prefs->GetBoolean(prefs::kSearchSuggestEnabled));
 }
 
-// Check suggestions is enabled with supported(US) or non-supported(KR) country
-// per new user(or not). Only new user from supported country enables search
-// suggestions.
+// Standard builds enable suggestions for new users in a supported country.
+// Debloated builds keep suggestions off by default in every country.
 INSTANTIATE_TEST_SUITE_P(
     /*no prefix*/,
     SearchSuggestionsEnabledTest,
     testing::ValuesIn(std::vector<std::tuple<std::string /* locale */,
                                              bool /* new user */,
                                              bool /* suggestions enabled */>>{
-        {"en_US", true, true},
+        {"en_US", true, !BUILDFLAG(IS_BRAVE_DEBLOATED)},
         {"en_US", false, false},
         {"ko_KR", true, false},
         {"ko_KR", false, false}}));

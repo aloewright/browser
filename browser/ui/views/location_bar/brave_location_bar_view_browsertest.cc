@@ -15,6 +15,7 @@
 #include "base/time/time.h"
 #include "brave/browser/ui/views/location_bar/brave_search_conversion/promotion_button_controller.h"
 #include "brave/browser/ui/views/location_bar/brave_search_conversion/promotion_button_view.h"
+#include "brave/components/brave_debloat/buildflags/buildflags.h"
 #include "brave/components/brave_search_conversion/features.h"
 #include "brave/components/brave_search_conversion/pref_names.h"
 #include "brave/components/search_engines/brave_prepopulated_engines.h"
@@ -145,6 +146,10 @@ class BraveLocationBarViewBrowserTest : public InProcessBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(BraveLocationBarViewBrowserTest,
                        SearchConversionButtonTest) {
+#if BUILDFLAG(IS_BRAVE_DEBLOATED)
+  // The promo starts dismissed, so the button is never created.
+  EXPECT_FALSE(promotion_button_view());
+#else
   search_test_utils::WaitForTemplateURLServiceToLoad(GetTemplateURLService());
 
   auto bing_search_data = TemplateURLDataFromPrepopulatedEngine(
@@ -234,6 +239,7 @@ IN_PROC_BROWSER_TEST_F(BraveLocationBarViewBrowserTest,
   // Check dismissed bit is set after user clicks button.
   EXPECT_TRUE(browser()->GetProfile()->GetPrefs()->GetBoolean(
       brave_search_conversion::prefs::kDismissed));
+#endif  // BUILDFLAG(IS_BRAVE_DEBLOATED)
 }
 
 // The Brave logo already stands for Shields in the location bar, so Brave

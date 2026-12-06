@@ -21,6 +21,7 @@
 #include "brave/browser/ui/webui/brave_welcome_page/welcome_page_features.h"
 #include "brave/browser/ui/webui/brave_welcome_page/welcome_page_handler.h"
 #include "brave/browser/ui/webui/settings/brave_import_bulk_data_handler.h"
+#include "brave/components/brave_debloat/buildflags/buildflags.h"
 #include "brave/components/brave_education/buildflags.h"
 #include "brave/components/constants/pref_names.h"
 #include "brave/components/constants/webui_url_constants.h"
@@ -61,6 +62,7 @@ namespace {
 
 inline constexpr char kBraveWelcomePageHost[] = "welcome-new";
 
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
 inline constexpr char kJapanWelcomeURL[] =
     "https://brave.com/ja/desktop-ntp-tutorial";
 
@@ -80,6 +82,7 @@ bool IsJapanCountryId(PrefService* prefs) {
       prefs->GetInteger(regional_capabilities::prefs::kCountryIDAtInstall));
   return country_id == country_codes::CountryId("JP");
 }
+#endif
 
 }  // namespace
 
@@ -132,6 +135,7 @@ BraveWelcomePageUI::BraveWelcomePageUI(content::WebUI* web_ui)
   source->AddBoolean("vpnFeatureEnabled", features.contains(Feature::kVPN));
 
   PrefService* prefs = profile->GetPrefs();
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
   if (!prefs->GetBoolean(brave_welcome_page::prefs::kHasSeenBraveWelcomePage) &&
       IsJapanCountryId(prefs)) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
@@ -140,6 +144,7 @@ BraveWelcomePageUI::BraveWelcomePageUI(content::WebUI* web_ui)
                        web_ui->GetWebContents()->GetWeakPtr()),
         base::Seconds(3));
   }
+#endif
   prefs->SetBoolean(brave_welcome_page::prefs::kHasSeenBraveWelcomePage, true);
 }
 

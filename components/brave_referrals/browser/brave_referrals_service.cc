@@ -24,6 +24,7 @@
 #include "base/task/thread_pool.h"
 #include "base/values.h"
 #include "brave/brave_domains/service_domains.h"
+#include "brave/components/brave_debloat/buildflags/buildflags.h"
 #include "brave/components/brave_referrals/common/pref_names.h"
 #include "brave/components/constants/network_constants.h"
 #include "brave/components/constants/pref_names.h"
@@ -50,8 +51,10 @@
 #include "brave/components/brave_referrals/browser/file_extended_attribute.h"
 #endif  // BUILDFLAG(IS_MAC)
 
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
 // Perform finalization checks once a day.
 constexpr int kFinalizationChecksFrequency = 60 * 60 * 24;
+#endif
 
 // Lower bound for the randomized finalization checks interval.
 // `brave_base::random::Geometric()` is supported on nonnegative integers, so it
@@ -93,6 +96,7 @@ void DeletePromoCodeFile(const base::FilePath& promo_code_file) {
   }
 }
 
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED) || BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_MAC)
 std::string ReadPromoCodeFromXattr() {
   static constexpr char kRefCodeAttr[] = "com.brave.refcode";
@@ -151,6 +155,7 @@ std::string ReadPromoCode(const base::FilePath& promo_code_file) {
 
   return promo_code;
 }
+#endif  // !BUILDFLAG(IS_BRAVE_DEBLOATED) || BUILDFLAG(IS_ANDROID)
 
 std::string BuildReferralEndpoint(const std::string& path) {
   auto env = base::Environment::Create();
@@ -194,6 +199,7 @@ void BraveReferralsService::Start() {
     return;
   }
 
+#if !BUILDFLAG(IS_BRAVE_DEBLOATED)
   // Retrieve first run time.
   GetFirstRunTime();
 
@@ -233,6 +239,7 @@ void BraveReferralsService::Start() {
     InitAndroidReferrer();
 #endif
   }
+#endif  // !BUILDFLAG(IS_BRAVE_DEBLOATED)
 
   initialized_ = true;
 
