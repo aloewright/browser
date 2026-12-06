@@ -10,6 +10,7 @@
 #include "brave/browser/brave_shields/ad_block_browser_test_helper.h"
 #include "brave/components/brave_perf_predictor/common/pref_names.h"
 #include "brave/components/brave_shields/content/browser/ad_block_service.h"
+#include "brave/components/brave_shields/content/test/ad_block_service_test_observer.h"
 #include "brave/components/brave_shields/content/test/test_filters_provider.h"
 #include "brave/components/brave_shields/core/browser/brave_shields_utils.h"
 #include "brave/components/constants/brave_paths.h"
@@ -24,6 +25,8 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "net/dns/mock_host_resolver.h"
+#include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
+#include "url/origin.h"
 
 namespace {
 
@@ -90,15 +93,18 @@ class PerfPredictorTabHelperTest : public InProcessBrowserTest {
     ASSERT_TRUE(embedded_test_server()->Start());
   }
 
-  void UpdateAdBlockInstanceWithRules(const std::string& rules) {
-    filters_provider_ = std::make_unique<TestFiltersProvider>(rules);
+  void BlockAnalyticsForPage(const GURL& page_url) {
+    ad_block_test_helper_->WaitForAdBlockEngineInitialLoad();
+    filters_provider_ = std::make_unique<TestFiltersProvider>("^analytics.js");
 
     brave_shields::AdBlockService* ad_block_service =
         g_brave_browser_process->ad_block_service();
 
     filters_provider_->RegisterAsSourceProvider(ad_block_service);
 
-    ASSERT_TRUE(brave_shields::WaitForAdBlockServiceThreads());
+    brave_shields::WaitForAdBlockTestRule(
+        ad_block_service, page_url.Resolve("analytics.js"),
+        url::Origin::Create(page_url), blink::mojom::ResourceType::kXhr);
   }
 
   void PostRunTestOnMainThread() override {
@@ -129,10 +135,10 @@ IN_PROC_BROWSER_TEST_F(PerfPredictorTabHelperTest, NoBlockNoSavings) {
 }
 
 IN_PROC_BROWSER_TEST_F(PerfPredictorTabHelperTest, ScriptBlockHasSavings) {
-  UpdateAdBlockInstanceWithRules("^analytics.js");
+  const GURL url = embedded_test_server()->GetURL("/blocking.html");
+  BlockAnalyticsForPage(url);
   EXPECT_EQ(getProfileBandwidthSaved(browser()), 0ULL);
 
-  GURL url = embedded_test_server()->GetURL("/blocking.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
   content::WebContents* contents =
       browser()->tab_strip_model()->GetActiveWebContents();
@@ -149,10 +155,10 @@ IN_PROC_BROWSER_TEST_F(PerfPredictorTabHelperTest, ScriptBlockHasSavings) {
 }
 
 IN_PROC_BROWSER_TEST_F(PerfPredictorTabHelperTest, NewNavigationStoresSavings) {
-  UpdateAdBlockInstanceWithRules("^analytics.js");
+  const GURL url = embedded_test_server()->GetURL("/blocking.html");
+  BlockAnalyticsForPage(url);
   EXPECT_EQ(getProfileBandwidthSaved(browser()), 0ULL);
 
-  GURL url = embedded_test_server()->GetURL("/blocking.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
   content::WebContents* contents =
       browser()->tab_strip_model()->GetActiveWebContents();

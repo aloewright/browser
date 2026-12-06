@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "brave/browser/brave_browser_process.h"
@@ -16,6 +17,7 @@
 #include "brave/browser/brave_shields/brave_shields_tab_helper.h"
 #include "brave/components/brave_shields/content/browser/ad_block_custom_filters_provider.h"
 #include "brave/components/brave_shields/content/browser/ad_block_service.h"
+#include "brave/components/brave_shields/content/test/ad_block_service_test_observer.h"
 #include "brave/components/brave_shields/core/common/brave_shield_constants.h"
 #include "brave/components/constants/brave_paths.h"
 #include "brave/components/ko/buildflags/buildflags.h"
@@ -420,9 +422,20 @@ IN_PROC_BROWSER_TEST_F(BraveShieldsWebContentsObserverBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(BraveShieldsWebContentsObserverBrowserTest,
                        DelayedBlocks) {
+  const GURL page_url = embedded_test_server()->GetURL("a.com", "/simple.html");
+  const GURL blocked_url =
+      embedded_test_server()->GetURL("b.com", "/simple.html");
   brave_shields::AdBlockService* ad_block_service =
       g_brave_browser_process->ad_block_service();
-  ad_block_service->custom_filters_provider()->UpdateCustomFilters("||b.com^");
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return ad_block_service->IsFilterListLoadedForTesting(
+        /*is_default_engine=*/false);
+  }));
+  ASSERT_TRUE(ad_block_service->custom_filters_provider()->UpdateCustomFilters(
+      "||b.com^"));
+  WaitForAdBlockTestRule(ad_block_service, blocked_url,
+                         url::Origin::Create(page_url),
+                         blink::mojom::ResourceType::kXhr);
 
   class EmptyAdsBlocked : public BraveShieldsTabHelper::Observer {
    public:
@@ -452,8 +465,8 @@ IN_PROC_BROWSER_TEST_F(BraveShieldsWebContentsObserverBrowserTest,
     base::RunLoop run_loop_;
   };
 
-  auto* a_page = ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL("a.com", "/simple.html"));
+  auto* a_page = ui_test_utils::NavigateToURL(browser(), page_url);
+  ASSERT_TRUE(a_page);
 
   {
     // Open a.com and start spaming requests to the blocked host.
@@ -464,9 +477,8 @@ IN_PROC_BROWSER_TEST_F(BraveShieldsWebContentsObserverBrowserTest,
     )js";
 
     EmptyAdsBlocked not_empty_waiter(GetWebContents(), false);
-    ASSERT_TRUE(content::ExecJs(
-        a_page, content::JsReplace(kScript, embedded_test_server()->GetURL(
-                                                "b.com", "/simple.html"))));
+    ASSERT_TRUE(
+        content::ExecJs(a_page, content::JsReplace(kScript, blocked_url)));
 
     // Wait for at least one blocking report.
     not_empty_waiter.Wait();
