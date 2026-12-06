@@ -1155,8 +1155,8 @@ test("brave_browser_tests") {
 
   deps += [
     "//brave/components/brave_account:features",
+    "//brave/components/brave_debloat/buildflags",
     "//brave/components/brave_news/common/buildflags",
-    "//brave/components/brave_origin/buildflags",
     "//brave/components/brave_rewards/core/buildflags",
     "//brave/components/brave_search/browser",
     "//brave/components/brave_search/common",
