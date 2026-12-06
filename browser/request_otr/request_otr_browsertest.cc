@@ -11,6 +11,7 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "brave/browser/brave_browser_process.h"
 #include "brave/browser/brave_content_browser_client.h"
 #include "brave/browser/extensions/brave_base_local_data_files_browsertest.h"
@@ -26,12 +27,14 @@
 #include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/infobars/core/infobar_manager.h"
+#include "components/prefs/pref_service.h"
 #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -112,6 +115,20 @@ class RequestOTRComponentInstallerPolicyWaiter
 
 class RequestOTRBrowserTestBase : public BaseLocalDataFilesBrowserTest {
  public:
+  void SetUpOnMainThread() override {
+    BaseLocalDataFilesBrowserTest::SetUpOnMainThread();
+#if defined(KO_BUILD)
+    // The mock Request-OTR rules for b.com explicitly match HTTP URLs.
+    browser()->GetProfile()->GetPrefs()->SetList(
+        prefs::kHttpAllowlist, base::ListValue()
+                                   .Append("sensitive.a.com")
+                                   .Append("www.b.com")
+                                   .Append("www.b.com.")
+                                   .Append("notsensitive.b.com")
+                                   .Append("notsensitive.b.com."));
+#endif
+  }
+
   // BaseLocalDataFilesBrowserTest overrides
   const char* test_data_directory() override { return kTestDataDirectory; }
   const char* embedded_test_server_directory() override { return ""; }
@@ -157,6 +174,18 @@ class RequestOTRBrowserTestBase : public BaseLocalDataFilesBrowserTest {
     content::TestNavigationObserver observer(web_contents());
     Click(id);
     observer.WaitForNavigationFinished();
+  }
+
+  void ExpectPopupWithOpener(const GURL& url) {
+    content::WebContentsAddedObserver popup_observer;
+    content::TestNavigationObserver navigation_observer(url);
+    navigation_observer.StartWatchingNewWebContents();
+    ASSERT_TRUE(content::ExecJs(
+        web_contents(), content::JsReplace("window.open($1);", url)));
+    navigation_observer.WaitForNavigationFinished();
+    ASSERT_TRUE(navigation_observer.last_navigation_succeeded());
+    EXPECT_EQ(true, content::EvalJs(popup_observer.GetWebContents(),
+                                    "window.opener !== null"));
   }
 
   int GetHistoryCount() {
@@ -361,17 +390,16 @@ IN_PROC_BROWSER_TEST_F(RequestOTRBrowserTest,
 IN_PROC_BROWSER_TEST_F(RequestOTRBrowserTest,
                        WindowOpenAfterStandardNavigationCrossOrigin) {
   NavigateTo(embedded_test_server()->GetURL("sensitive.a.com", "/simple.html"));
-  ASSERT_TRUE(content::ExecJs(
-      web_contents(), "window.open('notsensitive.b.com/simple.html');"));
-  ASSERT_NE(content::EvalJs(web_contents(), "window.opener"), base::Value());
+  ExpectPopupWithOpener(
+      embedded_test_server()->GetURL("notsensitive.b.com", "/simple.html"));
 }
 
 IN_PROC_BROWSER_TEST_F(RequestOTRBrowserTest,
                        WindowOpenAfterStandardNavigationSameOrigin) {
-  NavigateTo(embedded_test_server()->GetURL("sensitive.a.com", "/simple.html"));
-  ASSERT_TRUE(
-      content::ExecJs(web_contents(), "window.open('a.com/simple.html');"));
-  ASSERT_NE(content::EvalJs(web_contents(), "window.opener"), base::Value());
+  const GURL url =
+      embedded_test_server()->GetURL("sensitive.a.com", "/simple.html");
+  NavigateTo(url);
+  ExpectPopupWithOpener(url);
 }
 
 IN_PROC_BROWSER_TEST_F(RequestOTRBrowserTest,
@@ -382,9 +410,11 @@ IN_PROC_BROWSER_TEST_F(RequestOTRBrowserTest,
   SetRequestOTRPref(RequestOTRService::RequestOTRActionOption::kAlways);
 
   NavigateTo(embedded_test_server()->GetURL("sensitive.a.com", "/simple.html"));
-  ASSERT_TRUE(content::ExecJs(
-      web_contents(), "window.open('notsensitive.b.com/simple.html');"));
-  ASSERT_EQ(content::EvalJs(web_contents(), "window.opener"), base::Value());
+  const GURL target =
+      embedded_test_server()->GetURL("notsensitive.b.com", "/simple.html");
+  EXPECT_EQ(true, content::EvalJs(
+                      web_contents(),
+                      content::JsReplace("window.open($1) === null", target)));
 }
 
 IN_PROC_BROWSER_TEST_F(RequestOTRBrowserTest,
@@ -394,10 +424,12 @@ IN_PROC_BROWSER_TEST_F(RequestOTRBrowserTest,
   // Always use request-otr for sensitive sites (skipping interstitial).
   SetRequestOTRPref(RequestOTRService::RequestOTRActionOption::kAlways);
 
-  NavigateTo(embedded_test_server()->GetURL("sensitive.a.com", "/simple.html"));
-  ASSERT_TRUE(
-      content::ExecJs(web_contents(), "window.open('a.com/simple.html');"));
-  ASSERT_EQ(content::EvalJs(web_contents(), "window.opener"), base::Value());
+  const GURL url =
+      embedded_test_server()->GetURL("sensitive.a.com", "/simple.html");
+  NavigateTo(url);
+  EXPECT_EQ(true, content::EvalJs(
+                      web_contents(),
+                      content::JsReplace("window.open($1) === null", url)));
 }
 
 // Define a subclass that disables the feature so we can ensure that nothing
@@ -545,6 +577,10 @@ class RequestOTRCustomHeaderBrowserTest : public RequestOTRBrowserTest {
     // Bypass BaseLocalDataFilesBrowserTest::SetUpOnMainThread() because we've
     // handled everything already.
     ExtensionBrowserTest::SetUpOnMainThread();
+#if defined(KO_BUILD)
+    browser()->GetProfile()->GetPrefs()->SetList(
+        prefs::kHttpAllowlist, base::ListValue().Append("z.com"));
+#endif
   }
 };
 
