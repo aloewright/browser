@@ -1098,6 +1098,10 @@ class SplitViewLinkTest : public SplitViewBrowserTest {
   void SetUpOnMainThread() override {
     SplitViewBrowserTest::SetUpOnMainThread();
     host_resolver()->AddRule("*", "127.0.0.1");
+#if defined(KO_BUILD)
+    AllowHttpForHostnamesForTesting({"example.com"},
+                                   browser()->GetProfile()->GetPrefs());
+#endif
     embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
         &SplitViewLinkTest::HandleRequest, base::Unretained(this)));
     ASSERT_TRUE(embedded_test_server()->Start());

@@ -64,12 +64,17 @@ class TrafficControlBrowserTest : public InProcessBrowserTest {
   TrafficControlBrowserTest() {
     feature_list_.InitWithFeatures(
         {features::kTrafficControl, containers::features::kContainers}, {});
+    // Traffic Control tests exercise tab routing under the usual TLS policy.
+    net::EmbeddedTestServer::ServerCertificateConfig certificate;
+    certificate.dns_names = {"example.com", "a.test"};
+    https_server_.SetSSLConfig(certificate);
+    https_server_.ServeFilesFromSourceDirectory("chrome/test/data");
   }
 
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
     host_resolver()->AddRule("*", "127.0.0.1");
-    ASSERT_TRUE(embedded_test_server()->Start());
+    ASSERT_TRUE(https_server_.Start());
 
     PrefService* prefs = browser()->GetProfile()->GetPrefs();
     containers::SetContainersEnabled(true, prefs);
@@ -84,8 +89,9 @@ class TrafficControlBrowserTest : public InProcessBrowserTest {
   }
 
  protected:
-  GURL TestUrl(const std::string& host = "example.com") {
-    return embedded_test_server()->GetURL(host, "/simple.html");
+  GURL TestUrl(const std::string& host = "example.com",
+               const std::string& path = "/simple.html") {
+    return https_server_.GetURL(host, path);
   }
 
   void SetRules(std::vector<mojom::TrafficRulePtr> rules) {
@@ -113,6 +119,7 @@ class TrafficControlBrowserTest : public InProcessBrowserTest {
     content::WebContents* active =
         browser()->tab_strip_model()->GetActiveWebContents();
     EXPECT_TRUE(active);
+    EXPECT_TRUE(content::WaitForLoadStop(active));
     EXPECT_NE(active->GetLastCommittedURL().host(), "");
     // Silence unused in non-assert builds.
     EXPECT_GE(browser()->tab_strip_model()->count() + 1, initial_count);
@@ -140,6 +147,7 @@ class TrafficControlBrowserTest : public InProcessBrowserTest {
 
   std::string container_id_;
   base::test::ScopedFeatureList feature_list_;
+  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
 };
 
 IN_PROC_BROWSER_TEST_F(TrafficControlBrowserTest,
@@ -166,8 +174,7 @@ IN_PROC_BROWSER_TEST_F(TrafficControlBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(TrafficControlBrowserTest, KeepsNonEmptySourceTab) {
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL("a.test", "/simple.html")));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), TestUrl("a.test")));
   content::WebContents* source =
       browser()->tab_strip_model()->GetActiveWebContents();
   ASSERT_TRUE(source);
@@ -204,8 +211,7 @@ IN_PROC_BROWSER_TEST_F(TrafficControlBrowserTest, AlreadyInContainerProceeds) {
   SetRules(std::move(rules));
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(),
-      embedded_test_server()->GetURL("example.com", "/title1.html")));
+      browser(), TestUrl("example.com", "/title1.html")));
   EXPECT_EQ(browser()->tab_strip_model()->count(), tab_count);
   EXPECT_EQ(containers::GetContainerIdForWebContents(
                 browser()->tab_strip_model()->GetActiveWebContents()),
@@ -318,8 +324,7 @@ IN_PROC_BROWSER_TEST_F(TrafficControlBrowserTest,
   SetRules(std::move(rules));
 
   // Same schemeful site, link transition — should stay put.
-  const GURL same_site =
-      embedded_test_server()->GetURL("example.com", "/title1.html");
+  const GURL same_site = TestUrl("example.com", "/title1.html");
   NavigateInCurrentTab(same_site, ui::PAGE_TRANSITION_LINK);
   ASSERT_TRUE(content::WaitForLoadStop(tab));
 
@@ -338,8 +343,7 @@ IN_PROC_BROWSER_TEST_F(TrafficControlBrowserTest, OmniboxSameSiteDoesReroute) {
   rules.push_back(MakeRule("r1", true, "example.com", container_id_));
   SetRules(std::move(rules));
 
-  const GURL same_site =
-      embedded_test_server()->GetURL("example.com", "/title1.html");
+  const GURL same_site = TestUrl("example.com", "/title1.html");
   content::WebContents* new_tab = NavigateExpectingReroute(same_site);
   ASSERT_TRUE(new_tab);
   EXPECT_EQ(containers::GetContainerIdForWebContents(new_tab), container_id_);
