@@ -19,6 +19,7 @@
 #include "brave/components/brave_news/common/buildflags/buildflags.h"
 #include "brave/components/brave_talk/buildflags/buildflags.h"
 #include "brave/components/brave_wallet/common/buildflags/buildflags.h"
+#include "brave/components/ko/buildflags/buildflags.h"
 #include "brave/components/playlist/core/common/buildflags/buildflags.h"
 #include "brave/components/sidebar/browser/constants.h"
 #include "brave/components/sidebar/browser/pref_names.h"
@@ -444,7 +445,9 @@ TEST(SidebarItemTest, SidebarItemValidation) {
 }
 
 TEST(SidebarFeaturesTest, DefaultTest) {
-  EXPECT_FALSE(base::FeatureList::IsEnabled(features::kSidebarWebPanel));
+  // K-O uses web panels for its workspace.
+  EXPECT_EQ(base::FeatureList::IsEnabled(features::kSidebarWebPanel),
+            static_cast<bool>(BUILDFLAG(IS_KO)));
 }
 
 TEST_F(SidebarServiceTest, UpdateItem) {
@@ -1353,9 +1356,6 @@ TEST_F(SidebarServiceOrderingTest, LoadFromPrefsAIChatBuiltInNotListed) {
       SidebarItem::BuiltInItemType::kBraveTalk,
 #endif
       SidebarItem::BuiltInItemType::kBookmarks,
-#if BUILDFLAG(ENABLE_AI_CHAT)
-      SidebarItem::BuiltInItemType::kChatUI,
-#endif
       SidebarItem::BuiltInItemType::kReadingList,
 #if BUILDFLAG(ENABLE_BRAVE_WALLET)
       SidebarItem::BuiltInItemType::kWallet,
@@ -1364,7 +1364,11 @@ TEST_F(SidebarServiceOrderingTest, LoadFromPrefsAIChatBuiltInNotListed) {
 
   auto expected_count = sidebar_items->size();
 #if BUILDFLAG(ENABLE_AI_CHAT)
-  // AI Chat is not listed in JSON but will be added
+  // The default AI Chat slot follows the optional Talk and Wallet slots.
+  constexpr size_t kAIChatDefaultIndex =
+      BUILDFLAG(ENABLE_BRAVE_TALK) + BUILDFLAG(ENABLE_BRAVE_WALLET);
+  items.insert(items.begin() + kAIChatDefaultIndex,
+               SidebarItem::BuiltInItemType::kChatUI);
   expected_count++;
 #endif
 

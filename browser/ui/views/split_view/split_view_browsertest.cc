@@ -74,6 +74,10 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
+#if defined(KO_BUILD)
+#include "chrome/browser/ssl/https_upgrades_util.h"
+#endif
+
 namespace {
 ui::MouseEvent GetDummyEvent() {
   return ui::MouseEvent(ui::EventType::kMousePressed, gfx::PointF(),
@@ -506,10 +510,15 @@ IN_PROC_BROWSER_TEST_F(SplitViewBrowserTest, SelectTabTest) {
   ASSERT_TRUE(
       content::NavigateToURL(browser()->tab_strip_model()->GetWebContentsAt(2),
                              GURL("chrome://settings")));
-  EXPECT_EQ(u"brave://settings", brave_multi_contents_view()
-                                     ->mini_toolbar_for_testing(0)
-                                     ->domain_label_for_testing()
-                                     ->GetText());
+#if defined(KO_BUILD)
+  constexpr char16_t kSettings[] = u"ko://settings";
+#else
+  constexpr char16_t kSettings[] = u"brave://settings";
+#endif
+  EXPECT_EQ(kSettings, brave_multi_contents_view()
+                           ->mini_toolbar_for_testing(0)
+                           ->domain_label_for_testing()
+                           ->GetText());
 
   // Activate non split view tab.
   tab_strip()->SelectTab(tab_strip()->tab_at(0), GetDummyEvent());
@@ -1093,6 +1102,10 @@ class SplitViewLinkTest : public SplitViewBrowserTest {
   void SetUpOnMainThread() override {
     SplitViewBrowserTest::SetUpOnMainThread();
     host_resolver()->AddRule("*", "127.0.0.1");
+#if defined(KO_BUILD)
+    AllowHttpForHostnamesForTesting({"example.com"},
+                                   browser()->GetProfile()->GetPrefs());
+#endif
     embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
         &SplitViewLinkTest::HandleRequest, base::Unretained(this)));
     ASSERT_TRUE(embedded_test_server()->Start());

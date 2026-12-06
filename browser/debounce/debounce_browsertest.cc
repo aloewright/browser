@@ -23,6 +23,7 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/common/content_client.h"
@@ -120,6 +121,16 @@ class DebounceBrowserTest : public BaseLocalDataFilesBrowserTest {
         std::make_unique<brave_shields::AdBlockBrowserTestHelper>();
   }
 
+#if defined(KO_BUILD)
+  void SetUpOnMainThread() override {
+    BaseLocalDataFilesBrowserTest::SetUpOnMainThread();
+    // K-O upgrades http:// navigations strictly (HTTP interstitial on
+    // failure); the test hosts here are served over plain HTTP.
+    browser()->GetProfile()->GetPrefs()->SetList(
+        prefs::kHttpAllowlist, base::ListValue().Append("[*.]com"));
+  }
+#endif
+
   // BaseLocalDataFilesBrowserTest overrides
   const char* test_data_directory() override { return kTestDataDirectory; }
   const char* embedded_test_server_directory() override { return ""; }
@@ -184,19 +195,16 @@ class DebounceBrowserTest : public BaseLocalDataFilesBrowserTest {
     EXPECT_EQ(web_contents()->GetLastCommittedURL(), landing_url);
   }
 
-  void InitAdBlockForDebounce() {
-    // Drain the initial empty-catalog engine update first so the observer
-    // below can only wake on the rule-load update (not a stale one).
+  void InitAdBlockForDebounce(const GURL& url) {
     ad_block_test_helper_->WaitForAdBlockEngineInitialLoad();
-
+    auto* service = g_brave_browser_process->ad_block_service();
     auto source_provider =
         std::make_unique<brave_shields::TestFiltersProvider>("||blocked.com^");
-    source_provider->RegisterAsSourceProvider(
-        g_brave_browser_process->ad_block_service());
+    source_provider->RegisterAsSourceProvider(service);
     source_providers_.push_back(std::move(source_provider));
-    brave_shields::AdBlockServiceTestObserver observer(
-        g_brave_browser_process->ad_block_service());
-    observer.WaitForDefault();
+    brave_shields::WaitForAdBlockTestRule(
+        service, url, url::Origin::Create(url),
+        blink::mojom::ResourceType::kMainFrame);
   }
 
   void PostRunTestOnMainThread() override {
@@ -461,7 +469,7 @@ IN_PROC_BROWSER_TEST_F(DebounceBrowserTest, DebounceBeforeDomainBlock) {
   // Install adblock, turn on aggressive blocking for this URL, then attempt to
   // navigate to it. This should be interrupted by the domain block
   // interstitial.
-  InitAdBlockForDebounce();
+  InitAdBlockForDebounce(original_url);
   SetCosmeticFilteringControlType(content_settings(), ControlType::BLOCK,
                                   original_url);
   NavigateTo(original_url);

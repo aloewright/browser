@@ -5,6 +5,7 @@
 
 #include "base/path_service.h"
 #include "base/strings/pattern.h"
+#include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "brave/components/brave_wallet/common/buildflags/buildflags.h"
 #include "brave/components/constants/brave_paths.h"
@@ -27,6 +28,10 @@
 #include "content/public/test/no_renderer_crashes_assertion.h"
 #include "net/dns/mock_host_resolver.h"
 
+#if defined(KO_BUILD)
+#include "chrome/browser/ssl/https_upgrades_util.h"
+#endif
+
 #if BUILDFLAG(ENABLE_BRAVE_WALLET)
 #include "brave/components/brave_wallet/browser/pref_names.h"
 #endif
@@ -39,6 +44,10 @@ class BraveSchemeLoadBrowserTest : public InProcessBrowserTest,
         base::PathService::CheckedGet(brave::DIR_TEST_DATA));
     ASSERT_TRUE(embedded_test_server()->Start());
     host_resolver()->AddRule("*", "127.0.0.1");
+#if defined(KO_BUILD)
+    // The embedded server serves this named fixture over HTTP on loopback.
+    AllowHttpForHostnamesForTesting({"example.com"}, prefs());
+#endif
   }
 
   PrefService* prefs() {
@@ -67,8 +76,10 @@ class BraveSchemeLoadBrowserTest : public InProcessBrowserTest,
                                ui::PAGE_TRANSITION_TYPED, false),
         /*navigation_handle_callback=*/{});
     load_complete.Wait();
-    EXPECT_EQ(active_contents()->GetLastCommittedURL(), url);
-    return true;
+    const auto* entry =
+        active_contents()->GetController().GetLastCommittedEntry();
+    return entry && entry->GetURL() == url &&
+           entry->GetPageType() == content::PAGE_TYPE_NORMAL;
   }
 
   bool NavigateToURLUntilLoadStop(const std::string& origin,
@@ -128,8 +139,16 @@ class BraveSchemeLoadBrowserTest : public InProcessBrowserTest,
 
     browser()->tab_strip_model()->RemoveObserver(this);
 
-    EXPECT_EQ(url, base::UTF16ToUTF8(
-                       LocationBarModel::From(browser())->GetURLForDisplay()));
+#if defined(KO_BUILD)
+    // chrome:// pages are shown as ko:// in K-O.
+    const std::string expected_display =
+        base::StrCat({"ko://", url.substr(std::size("brave://") - 1)});
+#else
+    const std::string& expected_display = url;
+#endif
+    EXPECT_EQ(expected_display,
+              base::UTF16ToUTF8(
+                  LocationBarModel::From(browser())->GetURLForDisplay()));
     EXPECT_EQ(2, browser()->tab_strip_model()->count());
     // Private window stays as initial state.
     EXPECT_EQ("about:blank",
@@ -182,7 +201,7 @@ class BraveSchemeLoadBrowserTest : public InProcessBrowserTest,
 
 // Test whether brave page is not loaded from different host by window.open().
 IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest, NotAllowedToLoadTest) {
-  EXPECT_TRUE(
+  ASSERT_TRUE(
       NavigateToURLUntilLoadStop("example.com", "/brave_scheme_load.html"));
   content::WebContentsConsoleObserver console_observer(active_contents());
   console_observer.SetPattern(
@@ -197,7 +216,7 @@ IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest, NotAllowedToLoadTest) {
 // Test whether brave page is not loaded from different host by window.open().
 IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest,
                        NotAllowedToLoadTestByWindowOpenWithNoOpener) {
-  EXPECT_TRUE(
+  ASSERT_TRUE(
       NavigateToURLUntilLoadStop("example.com", "/brave_scheme_load.html"));
   content::WebContentsConsoleObserver console_observer(active_contents());
   console_observer.SetPattern(
@@ -213,7 +232,7 @@ IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest,
 // location.replace().
 IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest,
                        NotAllowedToDirectReplaceTest) {
-  EXPECT_TRUE(
+  ASSERT_TRUE(
       NavigateToURLUntilLoadStop("example.com", "/brave_scheme_load.html"));
   content::WebContentsConsoleObserver console_observer(active_contents());
   console_observer.SetPattern(
@@ -229,7 +248,7 @@ IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest,
 // location.replace().
 IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest,
                        NotAllowedToIndirectReplaceTest) {
-  EXPECT_TRUE(
+  ASSERT_TRUE(
       NavigateToURLUntilLoadStop("example.com", "/brave_scheme_load.html"));
   auto* initial_active_tab = active_contents();
   content::WebContentsConsoleObserver console_observer(initial_active_tab);
@@ -244,7 +263,7 @@ IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest,
 
 // Test whether brave page is not loaded by click.
 IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest, NotAllowedToBraveByClick) {
-  EXPECT_TRUE(
+  ASSERT_TRUE(
       NavigateToURLUntilLoadStop("example.com", "/brave_scheme_load.html"));
   content::WebContentsConsoleObserver console_observer(active_contents());
   console_observer.SetPattern(
@@ -259,7 +278,7 @@ IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest, NotAllowedToBraveByClick) {
 // Test whether brave page is not loaded by middle click.
 IN_PROC_BROWSER_TEST_F(BraveSchemeLoadBrowserTest,
                        NotAllowedToBraveByMiddleClick) {
-  EXPECT_TRUE(
+  ASSERT_TRUE(
       NavigateToURLUntilLoadStop("example.com", "/brave_scheme_load.html"));
   content::WebContentsConsoleObserver console_observer(active_contents());
   console_observer.SetPattern(

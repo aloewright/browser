@@ -9,17 +9,22 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "brave/browser/brave_browser_process.h"
 #include "brave/browser/brave_shields/ad_block_browser_test_helper.h"
 #include "brave/browser/brave_shields/brave_shields_tab_helper.h"
 #include "brave/components/brave_shields/content/browser/ad_block_custom_filters_provider.h"
 #include "brave/components/brave_shields/content/browser/ad_block_service.h"
+#include "brave/components/brave_shields/content/test/ad_block_service_test_observer.h"
 #include "brave/components/brave_shields/core/common/brave_shield_constants.h"
 #include "brave/components/constants/brave_paths.h"
+#include "brave/components/ko/buildflags/buildflags.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -29,9 +34,11 @@
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "net/base/features.h"
 #include "net/dns/mock_host_resolver.h"
 #include "url/gurl.h"
 
@@ -64,7 +71,14 @@ class TestBraveShieldsWebContentsObserver
 
 class BraveShieldsWebContentsObserverBrowserTest : public InProcessBrowserTest {
  public:
-  BraveShieldsWebContentsObserverBrowserTest() = default;
+  BraveShieldsWebContentsObserverBrowserTest() {
+#if BUILDFLAG(IS_KO)
+    // K-O's strict HTTPS upgrade default would put the HTTPS-only interstitial
+    // in front of pages the plain HTTP test server serves for test hosts. See
+    // also SetUpOnMainThread.
+    feature_list_.InitAndDisableFeature(net::features::kBraveHttpsByDefault);
+#endif
+  }
 
   void SetUpInProcessBrowserTestFixture() override {
     helper_ = std::make_unique<brave_shields::AdBlockBrowserTestHelper>();
@@ -72,6 +86,12 @@ class BraveShieldsWebContentsObserverBrowserTest : public InProcessBrowserTest {
 
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
+#if BUILDFLAG(IS_KO)
+    // With HTTPS by default off, profile init moves K-O's strict default into
+    // upstream HTTPS-Only Mode. Undo that so plain HTTP test pages load.
+    browser()->GetProfile()->GetPrefs()->ClearPref(
+        ::prefs::kHttpsOnlyModeEnabled);
+#endif
     host_resolver()->AddRule("*", "127.0.0.1");
 
     base::FilePath test_data_dir;
@@ -129,6 +149,9 @@ class BraveShieldsWebContentsObserverBrowserTest : public InProcessBrowserTest {
   }
 
  private:
+#if BUILDFLAG(IS_KO)
+  base::test::ScopedFeatureList feature_list_;
+#endif
   std::unique_ptr<brave_shields::AdBlockBrowserTestHelper> helper_;
   raw_ptr<HostContentSettingsMap> content_settings_ = nullptr;
   raw_ptr<TestBraveShieldsWebContentsObserver>
@@ -399,9 +422,20 @@ IN_PROC_BROWSER_TEST_F(BraveShieldsWebContentsObserverBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(BraveShieldsWebContentsObserverBrowserTest,
                        DelayedBlocks) {
+  const GURL page_url = embedded_test_server()->GetURL("a.com", "/simple.html");
+  const GURL blocked_url =
+      embedded_test_server()->GetURL("b.com", "/simple.html");
   brave_shields::AdBlockService* ad_block_service =
       g_brave_browser_process->ad_block_service();
-  ad_block_service->custom_filters_provider()->UpdateCustomFilters("||b.com^");
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return ad_block_service->IsFilterListLoadedForTesting(
+        /*is_default_engine=*/false);
+  }));
+  ASSERT_TRUE(ad_block_service->custom_filters_provider()->UpdateCustomFilters(
+      "||b.com^"));
+  WaitForAdBlockTestRule(ad_block_service, blocked_url,
+                         url::Origin::Create(page_url),
+                         blink::mojom::ResourceType::kXhr);
 
   class EmptyAdsBlocked : public BraveShieldsTabHelper::Observer {
    public:
@@ -431,8 +465,8 @@ IN_PROC_BROWSER_TEST_F(BraveShieldsWebContentsObserverBrowserTest,
     base::RunLoop run_loop_;
   };
 
-  auto* a_page = ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL("a.com", "/simple.html"));
+  auto* a_page = ui_test_utils::NavigateToURL(browser(), page_url);
+  ASSERT_TRUE(a_page);
 
   {
     // Open a.com and start spaming requests to the blocked host.
@@ -443,9 +477,8 @@ IN_PROC_BROWSER_TEST_F(BraveShieldsWebContentsObserverBrowserTest,
     )js";
 
     EmptyAdsBlocked not_empty_waiter(GetWebContents(), false);
-    ASSERT_TRUE(content::ExecJs(
-        a_page, content::JsReplace(kScript, embedded_test_server()->GetURL(
-                                                "b.com", "/simple.html"))));
+    ASSERT_TRUE(
+        content::ExecJs(a_page, content::JsReplace(kScript, blocked_url)));
 
     // Wait for at least one blocking report.
     not_empty_waiter.Wait();

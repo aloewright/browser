@@ -9,8 +9,18 @@
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "brave/components/brave_shields/content/browser/ad_block_service.h"
+#include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace brave_shields {
+
+// Waits for the loaded engines to block a specific test request. A filter-list
+// load notification alone may come from an unrelated list or startup rebuild.
+void WaitForAdBlockTestRule(AdBlockService* service,
+                            const GURL& url,
+                            const url::Origin& initiator,
+                            blink::mojom::ResourceType resource_type);
 
 // Blocking waiter for AdBlockService filter-list load events. Observes
 // AdBlockService::Observer::OnFilterListLoaded which fires on the UI sequence,

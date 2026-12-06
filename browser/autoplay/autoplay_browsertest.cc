@@ -7,10 +7,12 @@
 
 #include "base/path_service.h"
 #include "base/test/thread_test_helper.h"
+#include "base/values.h"
 #include "brave/components/constants/brave_paths.h"
 #include "brave/components/constants/pref_names.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -49,6 +51,11 @@ class AutoplayBrowserTest : public InProcessBrowserTest {
                                    "/autoplay_by_attr.html");
 
     index_url_ = embedded_test_server()->GetURL("a.com", "/index.html");
+#if defined(KO_BUILD)
+    // Keep the local HTTP fixture on the origin used by the autoplay checks.
+    browser()->GetProfile()->GetPrefs()->SetList(
+        prefs::kHttpAllowlist, base::ListValue().Append(index_url_.GetHost()));
+#endif
     top_level_page_pattern_ =
         ContentSettingsPattern::FromString(index_url_.spec());
   }

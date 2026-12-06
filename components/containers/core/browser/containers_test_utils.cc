@@ -51,7 +51,12 @@ void ExpectContainer(const mojom::ContainerPtr& container,
                      mojom::Icon icon,
                      SkColor color) {
   ASSERT_TRUE(container);
-  EXPECT_THAT(*container, testing::FieldsAre(id, name, icon, color));
+  EXPECT_THAT(
+      *container,
+      testing::AllOf(testing::Field(&mojom::Container::id, id),
+                     testing::Field(&mojom::Container::name, name),
+                     testing::Field(&mojom::Container::icon, icon),
+                     testing::Field(&mojom::Container::background_color, color)));
 }
 
 void SetContainersEnabled(bool enabled, PrefService* prefs) {

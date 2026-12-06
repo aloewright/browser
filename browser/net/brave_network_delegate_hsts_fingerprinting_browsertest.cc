@@ -3,24 +3,21 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-#include "base/check.h"
+#include <map>
+#include <optional>
+
 #include "base/path_service.h"
-#include "brave/components/brave_shields/core/common/brave_shield_constants.h"
 #include "brave/components/constants/brave_paths.h"
-#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_commands.h"
-#include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/content_settings/core/browser/host_content_settings_map.h"
-#include "components/content_settings/core/common/content_settings.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/content_mock_cert_verifier.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_response_headers.h"
+#include "url/gurl.h"
 
 using content::NavigationHandle;
 using content::WebContents;
@@ -44,9 +41,11 @@ class RedirectObserver : public WebContentsObserver {
     }
   }
 
-  bool has_sts_header(GURL url) const {
+  std::optional<bool> has_sts_header(const GURL& url) const {
     auto iter = sts_header_for_url_.find(url);
-    DCHECK(iter != sts_header_for_url_.end());
+    if (iter == sts_header_for_url_.end()) {
+      return std::nullopt;
+    }
     return iter->second;
   }
 
@@ -56,51 +55,59 @@ class RedirectObserver : public WebContentsObserver {
 
 class BraveNetworkDelegateBaseBrowserTest : public InProcessBrowserTest {
  public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    InProcessBrowserTest::SetUpCommandLine(command_line);
+    mock_cert_verifier_.SetUpCommandLine(command_line);
+  }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    InProcessBrowserTest::SetUpInProcessBrowserTestFixture();
+    mock_cert_verifier_.SetUpInProcessBrowserTestFixture();
+  }
+
+  void TearDownInProcessBrowserTestFixture() override {
+    mock_cert_verifier_.TearDownInProcessBrowserTestFixture();
+    InProcessBrowserTest::TearDownInProcessBrowserTestFixture();
+  }
+
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
+    mock_cert_verifier_.mock_cert_verifier()->set_default_result(net::OK);
     host_resolver()->AddRule("*", "127.0.0.1");
 
     base::FilePath test_data_dir;
     base::PathService::Get(brave::DIR_TEST_DATA, &test_data_dir);
-    embedded_test_server()->ServeFilesFromDirectory(test_data_dir);
-
-    ASSERT_TRUE(embedded_test_server()->Start());
-    first_party_pattern_ = ContentSettingsPattern::FromString("http://a.com/*");
-    iframe_pattern_ = ContentSettingsPattern::FromString("http://c.com/*");
+    https_server_.ServeFilesFromDirectory(test_data_dir);
+    content::SetupCrossSiteRedirector(&https_server_);
+    ASSERT_TRUE(https_server_.Start());
   }
 
   content::WebContents* active_contents() {
     return browser()->tab_strip_model()->GetActiveWebContents();
   }
 
-  HostContentSettingsMap* content_settings() {
-    return HostContentSettingsMapFactory::GetForProfile(
-        browser()->GetProfile());
-  }
+ protected:
+  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
 
  private:
-  ContentSettingsPattern first_party_pattern_;
-  ContentSettingsPattern iframe_pattern_;
+  content::ContentMockCertVerifier mock_cert_verifier_;
 };
 
 IN_PROC_BROWSER_TEST_F(BraveNetworkDelegateBaseBrowserTest, FirstPartySTS) {
-  const GURL third_party =
-      embedded_test_server()->GetURL("c.com", "/iframe_hsts.html");
+  const GURL third_party = https_server_.GetURL("c.com", "/iframe_hsts.html");
 
   RedirectObserver redirect_observer(active_contents());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), third_party));
 
-  EXPECT_TRUE(redirect_observer.has_sts_header(third_party));
+  EXPECT_EQ(redirect_observer.has_sts_header(third_party), std::optional(true));
 }
 
 IN_PROC_BROWSER_TEST_F(BraveNetworkDelegateBaseBrowserTest, ThirdPartySTS) {
-  const GURL third_party =
-      embedded_test_server()->GetURL("c.com", "/iframe_hsts.html");
-  const GURL first_party =
-      embedded_test_server()->GetURL("a.com", "/hsts.html");
+  const GURL third_party = https_server_.GetURL("c.com", "/iframe_hsts.html");
+  const GURL first_party = https_server_.GetURL("a.com", "/hsts.html");
 
   RedirectObserver redirect_observer(active_contents());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), first_party));
 
-  EXPECT_FALSE(redirect_observer.has_sts_header(third_party));
+  EXPECT_EQ(redirect_observer.has_sts_header(third_party), std::optional(false));
 }

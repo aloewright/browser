@@ -50,6 +50,10 @@
 #include "ui/views/window/non_client_view.h"
 #include "url/gurl.h"
 
+#if defined(KO_BUILD)
+#include "chrome/browser/ssl/https_upgrades_util.h"
+#endif
+
 #if BUILDFLAG(IS_MAC)
 #include "ui/base/test/scoped_fake_nswindow_fullscreen.h"
 #endif
@@ -68,6 +72,10 @@ class FocusModeTopOverlayBrowserTest : public InProcessBrowserTest {
     // Resolve all hosts to the test servers so that non-localhost hostnames
     // (used to obtain a "Not Secure" security level over HTTP) work.
     host_resolver()->AddRule("*", "127.0.0.1");
+#if defined(KO_BUILD)
+    AllowHttpForHostnamesForTesting({"insecure.test"},
+                                   browser()->GetProfile()->GetPrefs());
+#endif
 
     embedded_test_server()->ServeFilesFromSourceDirectory("chrome/test/data");
     ASSERT_TRUE(embedded_test_server()->Start());
@@ -96,6 +104,14 @@ class FocusModeTopOverlayBrowserTest : public InProcessBrowserTest {
 
   content::WebContents* active_web_contents() {
     return browser()->tab_strip_model()->GetActiveWebContents();
+  }
+
+  bool NavigateToInsecurePage() {
+    const GURL url =
+        embedded_test_server()->GetURL("insecure.test", "/empty.html");
+    return ui_test_utils::NavigateToURL(browser(), url) &&
+           content::WaitForLoadStop(active_web_contents()) &&
+           active_web_contents()->GetLastCommittedURL() == url;
   }
 
   bool WaitForOverlayRevealed() {
@@ -231,9 +247,7 @@ IN_PROC_BROWSER_TEST_F(FocusModeTopOverlayBrowserTest,
   ASSERT_EQ(top_container->parent(), overlay);
 
   // Plain HTTP page ("Not Secure"): the overlay deactivates.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(),
-      embedded_test_server()->GetURL("insecure.test", "/empty.html")));
+  ASSERT_TRUE(NavigateToInsecurePage());
   EXPECT_TRUE(WaitForOverlayActive(false));
   EXPECT_EQ(top_container->parent(), browser_view());
 
@@ -318,9 +332,7 @@ IN_PROC_BROWSER_TEST_F(FocusModeTopOverlayBrowserTest,
 
   // Suppressed (insecure page): the top container returns to the browser view
   // and shares its row with the caption buttons, so the border is applied.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(),
-      embedded_test_server()->GetURL("insecure.test", "/empty.html")));
+  ASSERT_TRUE(NavigateToInsecurePage());
   ASSERT_TRUE(WaitForOverlayActive(false));
   const auto [expected_left, expected_right] =
       tabs::utils::GetLeadingTrailingCaptionButtonWidth(
@@ -407,9 +419,7 @@ IN_PROC_BROWSER_TEST_F(FocusModeTopOverlayBrowserTest,
   auto* immersive_controller = ImmersiveModeController::From(browser());
   ASSERT_TRUE(immersive_controller);
 
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(),
-      embedded_test_server()->GetURL("insecure.test", "/empty.html")));
+  ASSERT_TRUE(NavigateToInsecurePage());
   focus_mode_controller()->SetEnabled(true);
   ASSERT_FALSE(overlay->active());
 

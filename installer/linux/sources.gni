@@ -4,9 +4,12 @@
 # You can obtain one at http://mozilla.org/MPL/2.0/.
 
 import("//brave/components/brave_origin/buildflags/buildflags.gni")
+import("//brave/components/ko/buildflags/buildflags.gni")
 
 if (is_brave_origin_branded) {
   _linux_branding_dir = "brave-origin"
+} else if (is_ko_branded) {
+  _linux_branding_dir = "k-o"
 } else {
   _linux_branding_dir = "brave-browser"
 }

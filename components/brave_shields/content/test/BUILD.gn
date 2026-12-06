@@ -24,6 +24,7 @@ source_set("test_support") {
     "//brave/components/brave_shields/content/browser",
     "//brave/components/brave_shields/core/browser",
     "//brave/components/brave_shields/core/common/adblock",
+    "//third_party/blink/public/mojom:mojom_platform_headers",
     "//url",
   ]
 }
@@ -46,6 +47,7 @@ source_set("unit_tests") {
     "//brave/components/brave_shields/core/browser",
     "//brave/components/brave_shields/core/common",
     "//brave/components/brave_shields/core/common/adblock",
+    "//brave/components/ko/buildflags",
     "//chrome/test:test_support",
     "//components/sync_preferences:test_support",
     "//testing/gtest",

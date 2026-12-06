@@ -1,4 +1,6 @@
 include_rules = [
+  "+brave/components/ko/buildflags",
+  "+brave/components/ko/shields/buildflags",
   "+brave/components/query_filter/common",
   "+components/component_updater",
   "+components/content_settings/core",

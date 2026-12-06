@@ -36,9 +36,8 @@ class AdBlockBrowserTestHelper {
   ~AdBlockBrowserTestHelper();
 
   // Blocks until the initial empty-catalog default-engine filter list load
-  // fires. Idempotent — calling more than once is a no-op. Call this before
-  // registering any TestFiltersProvider so the subsequent observer only wakes
-  // for the rule load (not for a stale initial update).
+  // fires. Calling more than once is a no-op. Wait for the rule to match the
+  // intended request separately if other lists can still load.
   //
   // NOT safe with the DAT cache feature enabled — a cached DAT load may
   // suppress the initial filter set build, making this wait hang. DAT cache

@@ -1,0 +1,17 @@
+Name: pako (noVNC)
+URL: https://github.com/novnc/noVNC/tree/master/vendor/pako
+Version: 1.0.3
+Revision: 63107bd06d9e1f6136ff21aeda8cd62cbf0d433e
+Update Mechanism: Manual
+License: MIT
+License File: LICENSE
+Security Critical: yes
+Shipped: yes
+CPEPrefix: unknown
+
+Description:
+The noVNC ES module adaptation of pako 1.0.3 decodes compressed RFB data.
+This copy comes from noVNC's vendor/pako directory at the recorded revision.
+
+Local Modifications:
+None. Update alongside the containing noVNC dependency.

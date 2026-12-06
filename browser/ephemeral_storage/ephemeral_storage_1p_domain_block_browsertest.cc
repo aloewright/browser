@@ -29,6 +29,8 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "net/base/features.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
+#include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
+#include "url/origin.h"
 
 using content::RenderFrameHost;
 using content::WebContents;
@@ -55,21 +57,17 @@ class EphemeralStorage1pDomainBlockBrowserTest
     b_site_simple_url_ = https_server_.GetURL("b.com", "/simple.html");
   }
 
-  void UpdateAdBlockInstanceWithRules(const std::string& rules) {
+  void BlockDomainByURL(const GURL& url) {
     helper_->WaitForAdBlockEngineInitialLoad();
-    source_provider_ =
-        std::make_unique<brave_shields::TestFiltersProvider>(rules);
+    source_provider_ = std::make_unique<brave_shields::TestFiltersProvider>(
+        base::StrCat({"||", url.host(), "^"}));
 
     brave_shields::AdBlockService* ad_block_service =
         g_brave_browser_process->ad_block_service();
     source_provider_->RegisterAsSourceProvider(ad_block_service);
-
-    brave_shields::AdBlockServiceTestObserver observer(ad_block_service);
-    observer.WaitForDefault();
-  }
-
-  void BlockDomainByURL(const GURL& url) {
-    UpdateAdBlockInstanceWithRules(base::StrCat({"||", url.host(), "^"}));
+    brave_shields::WaitForAdBlockTestRule(ad_block_service, url,
+                                         url::Origin::Create(url),
+                                         blink::mojom::ResourceType::kMainFrame);
   }
 
   bool IsShowingInterstitial(WebContents* web_contents) {
@@ -99,6 +97,14 @@ class EphemeralStorage1pDomainBlockBrowserTest
       brave_shields::SetCosmeticFilteringControlType(
           content_settings(), brave_shields::ControlType::BLOCK, url);
     }
+#if defined(KO_BUILD)
+    if (!is_aggressive) {
+      // K-O blocks aggressively by default; ask for standard blocking.
+      brave_shields::SetCosmeticFilteringControlType(
+          content_settings(), brave_shields::ControlType::BLOCK_THIRD_PARTY,
+          url);
+    }
+#endif
 
     chrome::AddTabAt(browser(), GURL("about:blank"), -1, true);
     WebContents* first_party_tab =
@@ -184,6 +190,8 @@ class EphemeralStorage1pDomainBlockBrowserTest
   GURL b_site_simple_url_;
 };
 
+// Strict K-O builds refuse per-site standard blocking.
+#if !defined(KO_SHIELDS_STRICT_BUILD)
 IN_PROC_BROWSER_TEST_F(EphemeralStorage1pDomainBlockBrowserTest,
                        FirstPartyEphemeralIsAutoEnabledInNormalBlockingMode) {
   NavigateToBlockedDomainAndExpectEphemeralEnabled();
@@ -221,6 +229,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(GetCookieSetting(a_site_simple_url_),
             ContentSetting::CONTENT_SETTING_ALLOW);
 }
+#endif  // !defined(KO_SHIELDS_STRICT_BUILD)
 
 IN_PROC_BROWSER_TEST_F(
     EphemeralStorage1pDomainBlockBrowserTest,

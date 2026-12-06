@@ -43,6 +43,7 @@ source_set("browser_tests") {
       "//components/policy/core/browser",
       "//components/policy/core/common",
       "//content/test:test_support",
+      "//third_party/blink/public/mojom:mojom_platform_headers",
     ]
   }
 }

@@ -4,15 +4,18 @@
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 #include "base/path_service.h"
+#include "base/values.h"
 #include "brave/components/constants/brave_paths.h"
 #include "brave/components/constants/pref_names.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/autofill/content/browser/content_autofill_driver.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -34,6 +37,11 @@ class BraveAutofillBrowserTest : public InProcessBrowserTest {
 
   content::WebContents* PrepareWebContents(BrowserWindowInterface* browser,
                                            const GURL& url) {
+#if defined(KO_BUILD)
+    // These checks use a local HTTP fixture in both profile types.
+    browser->GetProfile()->GetPrefs()->SetList(
+        prefs::kHttpAllowlist, base::ListValue().Append(url.GetHost()));
+#endif
     TabStripModel* model = browser->tab_strip_model();
     auto* active_contents = model->GetActiveWebContents();
     EXPECT_TRUE(content::NavigateToURL(active_contents, url));

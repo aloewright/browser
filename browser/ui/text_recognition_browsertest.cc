@@ -57,7 +57,7 @@ class TextRecognitionBrowserTest : public InProcessBrowserTest {
     embedded_test_server()->ServeFilesFromDirectory(test_data_dir);
 
     ASSERT_TRUE(embedded_test_server()->Start());
-    image_html_url_ = embedded_test_server()->GetURL("a.com", "/image.html");
+    image_html_url_ = embedded_test_server()->GetURL("/image.html");
   }
 
   void TearDownOnMainThread() override {
