@@ -74,6 +74,10 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
+#if defined(KO_BUILD)
+#include "chrome/browser/ssl/https_upgrades_util.h"
+#endif
+
 namespace {
 ui::MouseEvent GetDummyEvent() {
   return ui::MouseEvent(ui::EventType::kMousePressed, gfx::PointF(),
